@@ -31,6 +31,13 @@ for CODE in KOO; do
     LOG "- Registered sales code $CODE"
 done
 
+# Accept KOO only. The sales code a device carries in /efs/imei/mps_code.dat is honoured whenever
+# the list has it, and Samsung's scs rewrites that file with whatever code it settled on, so a
+# device that ever booted a European build (or another port) keeps an EUX/XEU/... code across
+# Format Data. With KOO the only listed code, any other stored code falls back to
+# sales_code.dat (KOO) and the device returns to KOO on the next boot.
+{ head -n 1 "$LIST"; echo "single/KOO"; } > "$LIST.new" && mv "$LIST.new" "$LIST"
+LOG "- sales_code_list.dat: $(tr '\n' ' ' < "$LIST")"
 echo "KOO" > "$PRISM_ETC/sales_code.dat"
 LOG "- Default sales code: KOO"
 
