@@ -14,7 +14,21 @@ REPLACE_KERNEL_BINARIES()
     [ -d "$TMP_DIR" ] && rm -rf "$TMP_DIR"
     mkdir -p "$TMP_DIR"
 
-    if ! $DEBUG; then
+    # LOCAL_KERNEL_ZIP: an ExtremeKRNL-layout zip (files/boot.img, dtb.img, dtbo.img) built
+    # locally from public source. d1xks needs it: ExtremeKRNL v2.0 has no d1xks build, and
+    # One UI 9 also needs the cgroup_sk_clone() fix that no published d1xks kernel carries.
+    if [ -n "${LOCAL_KERNEL_ZIP:-}" ]; then
+        [ -f "$LOCAL_KERNEL_ZIP" ] || { LOGE "LOCAL_KERNEL_ZIP does not exist: $LOCAL_KERNEL_ZIP"; exit 1; }
+        LOG "Using the local kernel package $(basename "$LOCAL_KERNEL_ZIP")"
+        cp -f "$LOCAL_KERNEL_ZIP" "$TMP_DIR/krnl.zip" || exit 1
+    elif [[ "$TARGET_CODENAME" == "d1xks" ]]; then
+        LOGE "d1xks has no pinned ExtremeKRNL v2.0 build; set LOCAL_KERNEL_ZIP"
+        exit 1
+    fi
+
+    if [ -n "${LOCAL_KERNEL_ZIP:-}" ]; then
+        :
+    elif ! $DEBUG; then
         ZIP_LINK="$EXTREMEKRNL_REPO/download/$EXTREMEKRNL_VERSION/ExtremeKRNL-Nexus-${TARGET_CODENAME}.zip"
         case "$TARGET_CODENAME" in
             d1)
@@ -31,10 +45,12 @@ REPLACE_KERNEL_BINARIES()
     else
         ZIP_LINK="$EXTREMEKRNL_REPO/download/debug/ExtremeKRNL-Nexus-${TARGET_CODENAME}.zip"
     fi
+    if [ -z "${LOCAL_KERNEL_ZIP:-}" ]; then
     LOG "Downloading $(basename "$ZIP_LINK")"
     curl --fail --location --silent --show-error --retry 5 \
         --output "$TMP_DIR/krnl.zip" "$ZIP_LINK" || exit 1
-    if ! $DEBUG; then
+    fi
+    if [ -z "${LOCAL_KERNEL_ZIP:-}" ] && ! $DEBUG; then
         printf '%s  %s\n' "$ZIP_SHA256" "$TMP_DIR/krnl.zip" | \
             sha256sum --check --strict - || exit 1
     fi
@@ -53,7 +69,7 @@ REPLACE_KERNEL_BINARIES()
         printf '%s  %s\n' "$D2S_FIXED_BOOT_SHA256" "$D2S_FIXED_BOOT_IMG" | \
             sha256sum --check --strict - || exit 1
         cp -f "$D2S_FIXED_BOOT_IMG" "$WORK_DIR/kernel/boot.img" || exit 1
-    else
+    elif [ -z "${LOCAL_KERNEL_ZIP:-}" ]; then
         LOG "Shipping the ExtremeKRNL $EXTREMEKRNL_VERSION boot.img (no cgroup_sk_clone fix)"
     fi
 

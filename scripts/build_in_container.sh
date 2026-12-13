@@ -5,6 +5,8 @@ set -euo pipefail
 SRC_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 IMAGE_NAME=${ONEUI85_BUILDER_IMAGE:-impulserom-oneui85-builder:ubuntu24.04}
 MODE=rom
+# Device codename passed to buildenv.sh (d2s by default; d1xks for the Note10 5G Korea).
+IMPULSE_TARGET=${IMPULSE_TARGET:-d2s}
 BUILDER_UID=$(id -u)
 BUILDER_GID=$(id -g)
 
@@ -25,7 +27,9 @@ fi
 # key lives outside the checkout; never silently build an AOSP-testkey update
 # just because the ignored security/ files are absent on a fresh clone.
 SIGNING_ARGS=()
-if [[ "$MODE" == rom ]]; then
+# ALLOW_TEST_KEYS=true builds an unofficial image signed with the public AOSP test
+# keys in security/ (for personal/bring-up builds that will never be released as updates).
+if [[ "$MODE" == rom && "${ALLOW_TEST_KEYS:-false}" != "true" ]]; then
     IMPULSE_SIGNING_KEY_DIR=${IMPULSE_SIGNING_KEY_DIR:-$HOME/impulse-keys}
     for SIGNING_FILE in impulse_platform.pk8 impulse_platform.x509.pem; do
         if [[ ! -s "$IMPULSE_SIGNING_KEY_DIR/$SIGNING_FILE" ]]; then
@@ -71,10 +75,19 @@ DOCKER_ARGS=(
     # bring-up on a source the inherited patch set was not authored against.
     --env "PATCH_DRIFT_POLICY=${PATCH_DRIFT_POLICY:-fail}"
     --env TERM=dumb
+    --env "LOCAL_KERNEL_ZIP=${LOCAL_KERNEL_ZIP:+/workspace/${LOCAL_KERNEL_ZIP#"$SRC_DIR"/}}"
+    --env "IMPULSE_DEBUG_ADB_KEY=${IMPULSE_DEBUG_ADB_KEY:+/workspace/${IMPULSE_DEBUG_ADB_KEY#"$SRC_DIR"/}}"
+    --env "IMPULSE_TARGET=$IMPULSE_TARGET"
     --volume "$SRC_DIR:/workspace"
     "${SIGNING_ARGS[@]}"
     --workdir /workspace
 )
+
+# Pass through firmware pins and donor/debug settings only when they are set, so that
+# unset values keep the in-container defaults (an empty IMPULSE_DONOR_API would break them).
+while IFS= read -r PASS_VAR; do
+    DOCKER_ARGS+=(--env "$PASS_VAR=${!PASS_VAR}")
+done < <(compgen -v | grep -E '^(FIRMWARE_PIN_[A-Z0-9_]+|IMPULSE_DONOR_(API|RELEASE|BUILD)|IMPULSE_DEBUG_LOGD)$' || true)
 
 # Firmware extraction mounts read-only Android images. Tool compilation and an
 # interactive inspection shell do not need host-wide container privileges.
@@ -85,15 +98,15 @@ fi
 case "$MODE" in
     tools)
         docker run "${DOCKER_ARGS[@]}" "$IMAGE_NAME" \
-            bash -lc 'source buildenv.sh d2s && ./external/make.sh'
+            bash -lc 'source buildenv.sh "$IMPULSE_TARGET" && ./external/make.sh'
         ;;
     shell)
         docker run --interactive --tty "${DOCKER_ARGS[@]}" "$IMAGE_NAME" \
-            bash -lc 'source buildenv.sh d2s && exec bash' bash "$@"
+            bash -lc 'source buildenv.sh "$IMPULSE_TARGET" && exec bash' bash "$@"
         ;;
     rom)
         docker run "${DOCKER_ARGS[@]}" "$IMAGE_NAME" \
-            bash -lc 'source buildenv.sh d2s && ./scripts/make_rom.sh "$@"' \
+            bash -lc 'source buildenv.sh "$IMPULSE_TARGET" && ./scripts/make_rom.sh "$@"' \
             bash "$@"
         ;;
 esac

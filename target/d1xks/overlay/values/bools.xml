@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <bool name="config_AFC_enabled">true</bool>
+    <!-- Afterimage (burn-in) compensation is force-disabled, as on d2s: the stock
+         Android 12 AFPC layout below does not match the donor libandroid_servers.so
+         ABC::bpProcess(), which then writes out of bounds and crashes system_server. -->
+    <bool name="config_AFC_enabled">false</bool>
     <bool name="config_animateScreenLights">false</bool>
     <bool name="config_dynamic_automatic_brightness_available">true</bool>
     <bool name="config_hotswapCapable">true</bool>
