@@ -24,6 +24,15 @@ header, that header is preserved; Impulse's changes are additional
 modifications to that file, not a claim of original authorship over the
 unmodified portions.
 
+## Galaxy Note10 5G Korea (d1xks) unofficial port
+
+This branch (`d1xks-oneui9` in `flex1137/ImpulseROM`) is an **unofficial**
+modification of Impulse ROM's `feature/oneui9` branch, first made on
+2026-12-12, that adds a One UI 9 target for the Galaxy Note10 5G Korea
+(`d1xks` / `SM-N971N`). It is not an official Impulse ROM release. Its changes
+are listed in `docs/d1xks/README.md`, are distributed under GPLv3 like the rest
+of this repository, and do not replace or relicense any upstream copyright.
+
 ## Upstream
 
 - **EternityROM** — © Ocin4ever and contributors. GPLv3.
