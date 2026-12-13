@@ -41,6 +41,8 @@ printf '%s  %s\n' "$NOTES_SHA256" "$NOTES_CACHE" | sha256sum --check --strict - 
 # it too). A /system/app copy of Notes is ignored here, because the donor lists Notes in
 # system_to_data_app_list.xml.
 if [[ "$TARGET_CODENAME" == "d1xks" ]]; then
+    # Samsung Internet (330 MB) does not fit the 9000 MiB system partition; the Galaxy Store
+    # installs it during setup like the stock firmware's other store-managed apps.
     # Package : preload folder. Each is fetched from the Galaxy Store and must be signed by
     # Samsung (certificate DN with O=Samsung Corporation).
     PRELOAD_APPS="
@@ -48,7 +50,6 @@ com.sec.android.app.clockpackage:ClockPackage
 com.samsung.android.calendar:SamsungCalendar
 com.sec.android.app.popupcalculator:SecCalculator
 com.sec.android.app.voicenote:VoiceNote
-com.sec.android.app.sbrowser:SBrowser
 com.samsung.android.app.reminder:SamsungReminder
 "
     ADD_PRELOAD_APK()
