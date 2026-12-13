@@ -30,7 +30,10 @@ ADD_OPTICS_META()
 
 LOG_STEP_IN "- Adding the Korean carrier CSCs"
 KR_FOUND=0
-for CODE in KOO SKC KTC LUC; do
+# Only KOO (unlocked Korea): its carrier list already covers SK Telecom, KT and LG U+
+# (MCC 450), so every Korean SIM resolves to KOO and the device never switches to an
+# operator CSC (SKC/KTC/LUC).
+for CODE in KOO; do
     SRC=""
     for CANDIDATE in "$TARGET_OMC/single/$CODE" "$TARGET_OMC/$CODE"; do
         [ -f "$CANDIDATE/system/cscfeature.xml" ] && { SRC="$CANDIDATE"; break; }
@@ -63,7 +66,7 @@ for CODE in KOO SKC KTC LUC; do
     done <<< "$(find "$WORK_DIR/optics/$REL" -type f)"
     KR_FOUND=$((KR_FOUND + 1))
 done
-[ "$KR_FOUND" -gt 0 ] || ABORT "No Korean carrier CSC (KOO/SKC/KTC/LUC) found in the stock OMC"
+[ "$KR_FOUND" -gt 0 ] || ABORT "No KOO CSC found in the stock OMC"
 LOG "- Added $KR_FOUND Korean carrier(s)"
 LOG_STEP_OUT
 

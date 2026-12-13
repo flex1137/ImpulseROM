@@ -128,8 +128,13 @@ system/priv-app/StickerFaceARAvatar
 "
 
 # Korean targets keep Samsung Messages: Korean carriers rely on it for SMS/MMS and RCS (chat).
+# Google Messages goes instead, so Samsung Messages is the one default SMS app (Samsung Messages
+# hides its launcher icon while another app holds the SMS role).
 if [[ "$TARGET_CODENAME" == "d1xks" ]]; then
     SYSTEM_DEBLOAT="$(sed '/^[[:space:]]*system\/priv-app\/SamsungMessages[[:space:]]*$/d' <<< "$SYSTEM_DEBLOAT")"
+    PRODUCT_DEBLOAT+="
+    priv-app/Messages
+    "
 fi
 
 PRISM_DEBLOAT+="

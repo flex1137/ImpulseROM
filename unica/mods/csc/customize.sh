@@ -94,3 +94,10 @@ for f in $FTP; do
     PATCH_NETWORK_SPEED_FEATURE_REF "$f"
 done
 LOG_STEP_OUT
+
+# Device-specific additions that must land after this module merged its prism/optics content.
+if [ -f "$SRC_DIR/target/$TARGET_CODENAME/csc_post.sh" ]; then
+    LOG_STEP_IN "- Applying target/$TARGET_CODENAME/csc_post.sh"
+    . "$SRC_DIR/target/$TARGET_CODENAME/csc_post.sh" || exit 1
+    LOG_STEP_OUT
+fi

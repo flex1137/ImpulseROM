@@ -34,6 +34,71 @@ fi
 printf '%s  %s\n' "$NOTES_SHA256" "$NOTES_CACHE" | sha256sum --check --strict - || return 1
 "${APKSIGNER:-apksigner}" verify "$NOTES_CACHE" || return 1
 
+# d1xks (Korean Note10 5G): the stock Korean firmware ships Samsung's essential apps as
+# preloads that are installed as data apps on every first boot and factory reset, so they are
+# always there, stay updatable from the Galaxy Store and can be removed. Do the same through
+# /system/preload, which PrePackageInstaller installs on first boot (the KernelSU manager uses
+# it too). A /system/app copy of Notes is ignored here, because the donor lists Notes in
+# system_to_data_app_list.xml.
+if [[ "$TARGET_CODENAME" == "d1xks" ]]; then
+    # Package : preload folder. Each is fetched from the Galaxy Store and must be signed by
+    # Samsung (certificate DN with O=Samsung Corporation).
+    PRELOAD_APPS="
+com.sec.android.app.clockpackage:ClockPackage
+com.samsung.android.calendar:SamsungCalendar
+com.sec.android.app.popupcalculator:SecCalculator
+com.sec.android.app.voicenote:VoiceNote
+com.sec.android.app.sbrowser:SBrowser
+com.samsung.android.app.reminder:SamsungReminder
+"
+    ADD_PRELOAD_APK()
+    {
+        local PKG="$1" NAME="$2" APK="$3"
+        local DST="$WORK_DIR/system/system/preload/$NAME/$PKG-impulse==/base.apk"
+        mkdir -p "$(dirname "$DST")"
+        cp -f "$APK" "$DST" || return 1
+        LOG "- Preloading $PKG ($("${APKSIGNER:-apksigner}" verify --print-certs "$APK" 2>/dev/null | \
+            sed -n 's/^Signer #1 certificate SHA-256 digest: \(.\{12\}\).*/\1/p'))"
+    }
+
+    ADD_PRELOAD_APK "com.samsung.android.app.notes" "Notes40_Removable" "$NOTES_CACHE" || return 1
+    while IFS=":" read -r PKG NAME; do
+        [ -n "$PKG" ] || continue
+        CACHE="$OUT_DIR/downloads/store-$PKG.apk"
+        if [[ ! -f "$CACHE" ]]; then
+            URL="$(GET_GALAXY_STORE_DOWNLOAD_URL "$PKG")" || return 1
+            [[ "$URL" == https://* ]] || { ABORT "$PKG requires an HTTPS download"; return 1; }
+            DOWNLOAD_FILE "$URL" "$CACHE.part" || return 1
+            "${APKSIGNER:-apksigner}" verify --print-certs "$CACHE.part" 2>/dev/null | \
+                grep -q "^Signer #1 certificate DN: .*O=Samsung Corporation" || \
+                { ABORT "$PKG from the Galaxy Store is not signed by Samsung"; return 1; }
+            mv "$CACHE.part" "$CACHE"
+        fi
+        "${APKSIGNER:-apksigner}" verify "$CACHE" >/dev/null || return 1
+        ADD_PRELOAD_APK "$PKG" "$NAME" "$CACHE" || return 1
+    done <<< "$PRELOAD_APPS"
+
+    # Metadata and the preload count list, rebuilt over every preload (KernelSU included).
+    sed -i "/system\/preload/d" "$WORK_DIR/configs/fs_config-system" \
+        && sed -i "/system\/preload/d" "$WORK_DIR/configs/file_context-system"
+    while read -r i; do
+        FILE="$(echo -n "$i" | sed "s.$WORK_DIR/system/..")"
+        [ -d "$i" ] && echo "$FILE 0 0 755 capabilities=0x0" >> "$WORK_DIR/configs/fs_config-system"
+        [ -f "$i" ] && echo "$FILE 0 0 644 capabilities=0x0" >> "$WORK_DIR/configs/fs_config-system"
+        FILE="$(echo -n "$FILE" | sed 's/[.+]/\\&/g')"
+        echo "/$FILE u:object_r:system_file:s0" >> "$WORK_DIR/configs/file_context-system"
+    done <<< "$(find "$WORK_DIR/system/system/preload")"
+    rm -f "$WORK_DIR/system/system/etc/vpl_apks_count_list.txt"
+    while read -r i; do
+        echo "$i" | sed "s.$WORK_DIR/system.." >> "$WORK_DIR/system/system/etc/vpl_apks_count_list.txt"
+    done <<< "$(find "$WORK_DIR/system/system/preload" -name "*.apk" | sort)"
+
+    unset -f ADD_PRELOAD_APK
+    unset PRELOAD_APPS PKG NAME CACHE URL FILE i
+    unset NOTES_SAMSUNG_CERT_SHA256 NOTES_VERSION NOTES_SHA256 NOTES_CACHE NOTES_URL
+    return 0
+fi
+
 # Keep Samsung's signature and install as a regular system app, like the
 # stock d2s Notes40 package. Store updates remain possible; no data is reset.
 NOTES_INPUT="$OUT_DIR/notes-input"
