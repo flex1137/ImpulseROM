@@ -52,4 +52,14 @@ for NOTES_LIB in "$NOTES_INPUT/system/app/Notes40/lib/arm64/"*.so; do
         "system/app/Notes40/lib/arm64/$(basename "$NOTES_LIB")" \
         0 0 644 "u:object_r:system_file:s0" || return 1
 done
+# The donor lists Notes in system_to_data_app_list.xml: packages there are expected to arrive
+# as data apps (the Galaxy Store installs them during setup), and PackageManager ignores a
+# /system copy of them, so the bundled Notes40 never registered. Drop that one entry so it is a
+# regular, store-updatable system app (Calendar, Clock etc. keep the stock behaviour).
+S2D_LIST="$WORK_DIR/system/system/etc/system_to_data_app_list.xml"
+if [[ -f "$S2D_LIST" ]] && grep -q '"com.samsung.android.app.notes"' "$S2D_LIST"; then
+    LOG "- Removing Samsung Notes from system_to_data_app_list.xml"
+    sed -i '/"com\.samsung\.android\.app\.notes"/d' "$S2D_LIST"
+fi
+unset S2D_LIST
 unset NOTES_SAMSUNG_CERT_SHA256 NOTES_VERSION NOTES_SHA256 NOTES_CACHE NOTES_URL NOTES_INPUT NOTES_LIB

@@ -127,6 +127,11 @@ system/priv-app/SPPPushClient
 system/priv-app/StickerFaceARAvatar
 "
 
+# Korean targets keep Samsung Messages: Korean carriers rely on it for SMS/MMS and RCS (chat).
+if [[ "$TARGET_CODENAME" == "d1xks" ]]; then
+    SYSTEM_DEBLOAT="$(sed '/^[[:space:]]*system\/priv-app\/SamsungMessages[[:space:]]*$/d' <<< "$SYSTEM_DEBLOAT")"
+fi
+
 PRISM_DEBLOAT+="
 app
 etc
