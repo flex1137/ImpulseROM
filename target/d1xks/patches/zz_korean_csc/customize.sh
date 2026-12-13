@@ -2,24 +2,21 @@
 # EFS sales code is KOO/SKC/KTC/LUC falls back to the EUX default: no Korea in the setup
 # wizard country list and European carrier defaults. Copy the Korean carrier folders from the
 # stock SM-N971N optics, at the same relative path, so the device's own sales code resolves.
-# Runs before unica/mods/csc, which then applies the shared CSC feature tweaks to them too.
+# unica/mods/csc runs later: it merges its own carrier set around these folders and applies the
+# shared CSC feature tweaks (call recording etc.) to the Korean cscfeature.xml files too.
 TARGET_OPTICS="$FW_DIR/$(cut -d "/" -f 1 <<< "$TARGET_FIRMWARE")_$(cut -d "/" -f 2 <<< "$TARGET_FIRMWARE")/optics"
 [ -d "$TARGET_OPTICS/configs/carriers" ] || ABORT "Stock optics not found: ${TARGET_OPTICS//$SRC_DIR\//}"
 
 FS_CONFIG="$WORK_DIR/configs/fs_config-optics"
 FILE_CONTEXT="$WORK_DIR/configs/file_context-optics"
 
-# Metadata of an existing source carrier folder, reused for every Korean entry so the copies
-# match the rest of the optics image (owner, mode and SELinux label).
-REF_DIR="$(grep -m1 -E "^optics/configs/carriers/([^/ ]+/)?[A-Z0-9]{3} " "$FS_CONFIG" | cut -d " " -f 1)"
-[ -n "$REF_DIR" ] || ABORT "No reference carrier folder in fs_config-optics"
-REF_FILE="$(grep -F "$REF_DIR/" "$FS_CONFIG" | grep -v " 755 " | head -n 1 | cut -d " " -f 1)"
-[ -n "$REF_FILE" ] || ABORT "No reference carrier file in fs_config-optics"
-DIR_META="$(grep -m1 -F "$REF_DIR " "$FS_CONFIG" | cut -d " " -f 2-)"
-FILE_META="$(grep -m1 -F "$REF_FILE " "$FS_CONFIG" | cut -d " " -f 2-)"
-LABEL="$(grep -m1 -F "/$REF_DIR" "$FILE_CONTEXT" | awk '{print $NF}')"
-[ -n "$DIR_META" ] && [ -n "$FILE_META" ] && [ -n "$LABEL" ] || ABORT "Could not read reference optics metadata"
-LOG "- Reference: $REF_DIR ($DIR_META / $FILE_META, $LABEL)"
+# Device patches run after the debloat has emptied optics/configs and before unica/mods/csc
+# merges its curated carrier set back in, so there is no existing carrier to copy metadata
+# from: use the owner, modes and label that apply_modules.sh gives module optics content.
+DIR_META="0 0 755 capabilities=0x0"
+FILE_META="0 0 644 capabilities=0x0"
+LABEL="u:object_r:vendor_configs_file:s0"
+touch "$FS_CONFIG" "$FILE_CONTEXT"
 
 ADD_OPTICS_META()
 {
@@ -40,6 +37,8 @@ for CODE in KOO SKC KTC LUC; do
         fi
         LOG "- Adding /optics/$REL from the stock SM-N971N optics"
         mkdir -p "$WORK_DIR/optics/$(dirname "$REL")"
+        PARENT="optics"
+        for SEG in $(tr "/" " " <<< "$(dirname "$REL")"); do PARENT="$PARENT/$SEG"; ADD_OPTICS_META "$PARENT" "$DIR_META"; done
         cp -a -T "$DIR" "$WORK_DIR/optics/$REL" || exit 1
         while read -r P; do
             ENTRY="optics/${P#"$WORK_DIR/optics/"}"
@@ -52,5 +51,5 @@ done
 LOG "- Added $KR_FOUND Korean carrier folder(s)"
 LOG_STEP_OUT
 
-unset TARGET_OPTICS FS_CONFIG FILE_CONTEXT REF_DIR REF_FILE DIR_META FILE_META LABEL KR_FOUND CODE DIR REL P ENTRY
+unset TARGET_OPTICS FS_CONFIG FILE_CONTEXT DIR_META FILE_META LABEL PARENT SEG KR_FOUND CODE DIR REL P ENTRY
 unset -f ADD_OPTICS_META
