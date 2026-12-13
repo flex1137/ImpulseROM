@@ -1,0 +1,40 @@
+#!/sbin/sh
+# KOO sales code patch for Galaxy Note10 5G (SM-N971N), for the ImpulseROM d1xks port.
+# Sets the sales code stored in EFS back to KOO (Korea, unlocked). Only the three small
+# code files below change; IMEI and other EFS data are not touched.
+OUTFD="/proc/self/fd/$2"
+ui_print() { echo "ui_print $1" > "$OUTFD"; echo "ui_print" > "$OUTFD"; }
+abort() { ui_print "! $1"; umount /tmp/koo_efs /tmp/koo_sefs 2>/dev/null; exit 1; }
+
+ui_print "****************************************"
+ui_print " KOO sales code patch (SM-N971N)"
+ui_print "****************************************"
+
+MODEL="$(getprop ro.boot.em.model)"
+[ "$MODEL" = "SM-N971N" ] || abort "This patch is for SM-N971N only (found: ${MODEL:-unknown})"
+
+mkdir -p /tmp/koo_efs /tmp/koo_sefs
+umount /tmp/koo_efs /tmp/koo_sefs 2>/dev/null
+mount -t ext4 -o rw /dev/block/by-name/efs /tmp/koo_efs || abort "Cannot mount efs"
+mount -t ext4 -o rw /dev/block/by-name/sec_efs /tmp/koo_sefs || abort "Cannot mount sec_efs"
+
+EFS_CODE=/tmp/koo_efs/mps_code.dat
+SEC_CODE=/tmp/koo_sefs/imei/mps_code.dat
+SEC_ISO=/tmp/koo_sefs/imei/countryiso_code.json
+[ -f "$EFS_CODE" ] || abort "efs/mps_code.dat not found"
+[ -f "$SEC_CODE" ] || abort "sec_efs/imei/mps_code.dat not found"
+
+ui_print "- Current sales code: efs=$(cat $EFS_CODE) sec_efs=$(cat $SEC_CODE)"
+# Overwrite the contents only: owner, mode and SELinux label stay as they are.
+printf 'KOO' > "$EFS_CODE" || abort "Write failed: efs"
+printf 'KOO' > "$SEC_CODE" || abort "Write failed: sec_efs"
+[ -f "$SEC_ISO" ] && printf '{"country_code":"KOREA","countryiso_code":"KR"}' > "$SEC_ISO"
+sync
+ui_print "- New sales code: efs=$(cat $EFS_CODE) sec_efs=$(cat $SEC_CODE)"
+
+umount /tmp/koo_efs
+umount /tmp/koo_sefs
+ui_print " "
+ui_print "Done. Now Wipe -> Format Data, then reboot."
+ui_print "Setup will start as a Korean (KOO) device."
+exit 0
